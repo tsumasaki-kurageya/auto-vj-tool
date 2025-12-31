@@ -1,0 +1,23 @@
+.vs/
+bin/
+obj/
+
+# Build artifacts
+*.dll
+*.exe
+*.pdb
+*.log
+
+# NuGet
+packages/
+*.nupkg
+*.snupkg
+
+# Rider
+.idea/
+
+# Visual Studio user files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates

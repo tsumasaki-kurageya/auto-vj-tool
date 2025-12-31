@@ -1,0 +1,329 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, "SF Pro Display", "Segoe UI", sans-serif;
+  --bg-1: #0b0f17;
+  --bg-2: #1a1328;
+  --bg-3: #0e1b22;
+  --glass: rgba(12, 18, 30, 0.72);
+  --border: rgba(255, 255, 255, 0.12);
+  --accent: #5df0ff;
+  --accent-2: #f04d7a;
+  --text: #e7edf8;
+  --muted: rgba(231, 237, 248, 0.65);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top, rgba(93, 240, 255, 0.15), transparent 45%),
+    radial-gradient(circle at 70% 20%, rgba(240, 77, 122, 0.18), transparent 40%),
+    linear-gradient(140deg, var(--bg-1), var(--bg-2), var(--bg-3));
+  color: var(--text);
+  overflow: hidden;
+}
+
+body[data-visual-mode='noisy'] {
+  background: radial-gradient(circle at 20% 20%, rgba(93, 240, 255, 0.35), transparent 40%),
+    radial-gradient(circle at 80% 30%, rgba(240, 77, 122, 0.38), transparent 45%),
+    radial-gradient(circle at 60% 80%, rgba(255, 209, 102, 0.25), transparent 50%),
+    linear-gradient(120deg, #05070d, #1c1024, #0b1c2a);
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+}
+
+#stage canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.debug {
+  position: absolute;
+  left: 24px;
+  top: 24px;
+  width: min(360px, calc(100vw - 48px));
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(9, 12, 18, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-size: 0.85rem;
+  display: none;
+  backdrop-filter: blur(14px);
+  z-index: 3;
+}
+
+.debug.is-visible {
+  display: grid;
+  gap: 10px;
+}
+
+.debug-title {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+
+.debug-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.debug-url {
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.78rem;
+}
+
+.debug-meter {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.debug-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.debug-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 0.08s ease;
+}
+
+.hud {
+  position: absolute;
+  left: clamp(16px, 4vw, 40px);
+  top: clamp(16px, 4vw, 40px);
+  max-width: 360px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 20px 50px rgba(5, 9, 18, 0.55);
+  animation: rise 0.9s ease forwards;
+}
+
+.brand {
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.subtitle {
+  margin: 0 0 16px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.visual {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.visual label {
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.socket {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.socket-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.status[data-state='connecting'] {
+  color: #ffd166;
+  border-color: rgba(255, 209, 102, 0.6);
+  background: rgba(255, 209, 102, 0.15);
+}
+
+.status[data-state='connected'] {
+  color: var(--accent);
+  border-color: rgba(93, 240, 255, 0.6);
+  background: rgba(93, 240, 255, 0.18);
+}
+
+.status[data-state='error'] {
+  color: #ff9aa2;
+  border-color: rgba(255, 154, 162, 0.6);
+  background: rgba(255, 154, 162, 0.18);
+}
+
+.socket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.file input {
+  display: none;
+}
+
+.file span,
+button,
+.projection-actions a,
+.socket-actions input,
+.visual select {
+  font-family: inherit;
+  border-radius: 999px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.2s ease, border 0.2s ease, color 0.2s ease;
+  text-decoration: none;
+}
+
+.socket-actions input {
+  flex: 1 1 190px;
+  min-width: 170px;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: text;
+}
+
+.visual select {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+button.primary {
+  background: linear-gradient(130deg, var(--accent), var(--accent-2));
+  color: #0b0f17;
+  font-weight: 600;
+  border: none;
+}
+
+.ghost {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button:not(:disabled):hover,
+.file span:hover,
+.socket-actions input:hover,
+.socket-actions input:focus,
+.visual select:hover,
+.visual select:focus {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.meters {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 0.1s ease;
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.projection-actions {
+  margin-bottom: 12px;
+}
+
+.projection {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 720px) {
+  .hud {
+    right: 16px;
+    left: 16px;
+    max-width: none;
+  }
+}
