@@ -25,13 +25,45 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _settings.Render ??= new RenderSettings();
         var initialRenderMode = NormalizeRenderMode(_settings.Render.Mode);
         _settings.Render.Mode = initialRenderMode;
-        _form = new MainForm(initialPort, initialRenderMode);
+        var initialSendFps = CaptureService.NormalizeSendFps(_settings.SendFps);
+        _settings.SendFps = initialSendFps;
+        var initialSpectralFlatnessEnabled = _settings.SpectralFlatnessEnabled;
+        var initialSpectralFluxEnabled = _settings.SpectralFluxEnabled;
+        var initialTransientEnabled = _settings.TransientEnabled;
+        var initialZeroCrossingRateEnabled = _settings.ZeroCrossingRateEnabled;
+        var initialNoiseFloorEnabled = _settings.NoiseFloorEnabled;
+        var initialEnergyEnvelopeEnabled = _settings.EnergyEnvelopeEnabled;
+        var initialBeatTrackingEnabled = _settings.BeatTrackingEnabled;
+        _form = new MainForm(initialPort, initialRenderMode, initialSendFps);
         _form.ToggleCaptureRequested += OnToggleCaptureRequested;
         _form.PortApplyRequested += OnPortApplyRequested;
         _form.RenderModeChanged += OnRenderModeChanged;
+        _form.SendFpsChanged += OnSendFpsChanged;
+        _form.SpectralFlatnessToggled += OnSpectralFlatnessToggled;
+        _form.SpectralFluxToggled += OnSpectralFluxToggled;
+        _form.TransientToggled += OnTransientToggled;
+        _form.ZeroCrossingToggled += OnZeroCrossingToggled;
+        _form.NoiseFloorToggled += OnNoiseFloorToggled;
+        _form.EnergyEnvelopeToggled += OnEnergyEnvelopeToggled;
+        _form.BeatTrackingToggled += OnBeatTrackingToggled;
         _form.ExitRequested += OnExitRequested;
         _form.Shown += OnFormShown;
         _service.SetRenderMode(initialRenderMode);
+        _service.SetSendFps(initialSendFps);
+        _service.SetSpectralFlatnessEnabled(initialSpectralFlatnessEnabled);
+        _form.SetSpectralFlatnessEnabled(initialSpectralFlatnessEnabled);
+        _service.SetSpectralFluxEnabled(initialSpectralFluxEnabled);
+        _form.SetSpectralFluxEnabled(initialSpectralFluxEnabled);
+        _service.SetTransientEnabled(initialTransientEnabled);
+        _form.SetTransientEnabled(initialTransientEnabled);
+        _service.SetZeroCrossingRateEnabled(initialZeroCrossingRateEnabled);
+        _form.SetZeroCrossingRateEnabled(initialZeroCrossingRateEnabled);
+        _service.SetNoiseFloorEnabled(initialNoiseFloorEnabled);
+        _form.SetNoiseFloorEnabled(initialNoiseFloorEnabled);
+        _service.SetEnergyEnvelopeEnabled(initialEnergyEnvelopeEnabled);
+        _form.SetEnergyEnvelopeEnabled(initialEnergyEnvelopeEnabled);
+        _service.SetBeatTrackingEnabled(initialBeatTrackingEnabled);
+        _form.SetBeatTrackingEnabled(initialBeatTrackingEnabled);
 
         var openMenuItem = new ToolStripMenuItem("開く", null, OnOpenMenuItemClick);
         _toggleCaptureMenuItem = new ToolStripMenuItem("一時停止", null, OnToggleCaptureMenuItemClick);
@@ -169,6 +201,95 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>
+    /// フォームからの送信頻度変更要求を処理します。
+    /// </summary>
+    private void OnSendFpsChanged(object? sender, SendFpsChangedEventArgs e)
+    {
+        var fps = CaptureService.NormalizeSendFps(e.Fps);
+        _service.SetSendFps(fps);
+        _settings.SendFps = fps;
+        SettingsStore.Save(_settings);
+        _form.SetSendFps(fps);
+    }
+
+    /// <summary>
+    /// フォームからのスペクトルフラットネス解析切替要求を処理します。
+    /// </summary>
+    private void OnSpectralFlatnessToggled(object? sender, SpectralFlatnessToggledEventArgs e)
+    {
+        _service.SetSpectralFlatnessEnabled(e.Enabled);
+        _settings.SpectralFlatnessEnabled = e.Enabled;
+        SettingsStore.Save(_settings);
+        _form.SetSpectralFlatnessEnabled(e.Enabled);
+    }
+
+    /// <summary>
+    /// フォームからのスペクトルフラックス解析切替要求を処理します。
+    /// </summary>
+    private void OnSpectralFluxToggled(object? sender, SpectralFluxToggledEventArgs e)
+    {
+        _service.SetSpectralFluxEnabled(e.Enabled);
+        _settings.SpectralFluxEnabled = e.Enabled;
+        SettingsStore.Save(_settings);
+        _form.SetSpectralFluxEnabled(e.Enabled);
+    }
+
+    /// <summary>
+    /// フォームからのオンセット/トランジェント解析切替要求を処理します。
+    /// </summary>
+    private void OnTransientToggled(object? sender, TransientToggledEventArgs e)
+    {
+        _service.SetTransientEnabled(e.Enabled);
+        _settings.TransientEnabled = e.Enabled;
+        SettingsStore.Save(_settings);
+        _form.SetTransientEnabled(e.Enabled);
+    }
+
+    /// <summary>
+    /// フォームからのゼロ交差率解析切替要求を処理します。
+    /// </summary>
+    private void OnZeroCrossingToggled(object? sender, ZeroCrossingToggledEventArgs e)
+    {
+        _service.SetZeroCrossingRateEnabled(e.Enabled);
+        _settings.ZeroCrossingRateEnabled = e.Enabled;
+        SettingsStore.Save(_settings);
+        _form.SetZeroCrossingRateEnabled(e.Enabled);
+    }
+
+    /// <summary>
+    /// フォームからのノイズフロア解析切替要求を処理します。
+    /// </summary>
+    private void OnNoiseFloorToggled(object? sender, NoiseFloorToggledEventArgs e)
+    {
+        _service.SetNoiseFloorEnabled(e.Enabled);
+        _settings.NoiseFloorEnabled = e.Enabled;
+        SettingsStore.Save(_settings);
+        _form.SetNoiseFloorEnabled(e.Enabled);
+    }
+
+    /// <summary>
+    /// フォームからの累積エネルギー/エンベロープ解析切替要求を処理します。
+    /// </summary>
+    private void OnEnergyEnvelopeToggled(object? sender, EnergyEnvelopeToggledEventArgs e)
+    {
+        _service.SetEnergyEnvelopeEnabled(e.Enabled);
+        _settings.EnergyEnvelopeEnabled = e.Enabled;
+        SettingsStore.Save(_settings);
+        _form.SetEnergyEnvelopeEnabled(e.Enabled);
+    }
+
+    /// <summary>
+    /// フォームからのBPM/拍位置解析切替要求を処理します。
+    /// </summary>
+    private void OnBeatTrackingToggled(object? sender, BeatTrackingToggledEventArgs e)
+    {
+        _service.SetBeatTrackingEnabled(e.Enabled);
+        _settings.BeatTrackingEnabled = e.Enabled;
+        SettingsStore.Save(_settings);
+        _form.SetBeatTrackingEnabled(e.Enabled);
+    }
+
+    /// <summary>
     /// フォームからの終了要求を処理します。
     /// </summary>
     private void OnExitRequested(object? sender, EventArgs e)
@@ -208,11 +329,45 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (!_service.IsCaptureRunning)
         {
             _form.SetSpectrum(null);
+            _form.SetAnalysisMetrics(
+                0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f,
+                Array.Empty<float>(),
+                0f, 0f, 0f, 0f, 0f);
             return;
         }
 
         var frame = _service.GetLatestFrame();
         _form.SetSpectrum(frame?.Spectrum);
+        if (frame is null)
+        {
+            _form.SetAnalysisMetrics(
+                0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f,
+                Array.Empty<float>(),
+                0f, 0f, 0f, 0f, 0f);
+            return;
+        }
+
+        _form.SetAnalysisMetrics(
+            frame.Volume,
+            frame.PeakRmsDiff,
+            frame.CrestFactor,
+            frame.ShortTermDynamicRange,
+            frame.SpectralCentroid,
+            frame.SpectralBandwidth,
+            frame.SpectralRolloff,
+            frame.SpectralFlatness,
+            frame.SpectralFlux,
+            frame.TransientStrength,
+            frame.ZeroCrossingRate,
+            frame.NoiseFloor,
+            frame.EnergyEnvelope,
+            frame.MultiBandEnergies,
+            frame.LowRatio,
+            frame.MidRatio,
+            frame.HighRatio,
+            frame.Bpm,
+            frame.BeatPhase
+        );
     }
 
     /// <summary>

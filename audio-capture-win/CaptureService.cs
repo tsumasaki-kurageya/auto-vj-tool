@@ -12,17 +12,32 @@ namespace AudioCaptureWs;
 internal sealed class CaptureService : IAsyncDisposable
 {
     public const int DefaultPort = 8787;
+    public const int DefaultSendFps = 30;
+    public static readonly int[] SendFpsOptions = { 10, 20, 30 };
 
     private readonly AudioLoopbackAnalyzer _analyzer = new();
     private readonly object _gate = new();
     private volatile int _renderMode = (int)RenderMode.Auto;
     private WebApplication? _app;
     private int _port = DefaultPort;
+    private volatile int _sendFps = DefaultSendFps;
+    private volatile bool _spectralFlatnessEnabled;
+    private volatile bool _spectralFluxEnabled;
+    private volatile bool _transientEnabled;
+    private volatile bool _beatTrackingEnabled;
+    private volatile bool _zeroCrossingRateEnabled;
+    private volatile bool _noiseFloorEnabled;
+    private volatile bool _energyEnvelopeEnabled;
 
     /// <summary>
     /// 現在のWebSocketポートを返します。
     /// </summary>
     public int Port => _port;
+
+    /// <summary>
+    /// 現在の送信頻度（fps）を返します。
+    /// </summary>
+    public int SendFps => _sendFps;
 
     /// <summary>
     /// WebSocketサーバが稼働中かどうかを返します。
@@ -40,6 +55,77 @@ internal sealed class CaptureService : IAsyncDisposable
     public void SetRenderMode(RenderMode mode)
     {
         _renderMode = (int)mode;
+    }
+
+    /// <summary>
+    /// 送信頻度（fps）を設定します。
+    /// </summary>
+    public void SetSendFps(int fps)
+    {
+        _sendFps = NormalizeSendFps(fps);
+    }
+
+    /// <summary>
+    /// スペクトルフラットネス解析の有効/無効を設定します。
+    /// </summary>
+    public void SetSpectralFlatnessEnabled(bool enabled)
+    {
+        _spectralFlatnessEnabled = enabled;
+        _analyzer.SetSpectralFlatnessEnabled(enabled);
+    }
+
+    /// <summary>
+    /// スペクトルフラックス解析の有効/無効を設定します。
+    /// </summary>
+    public void SetSpectralFluxEnabled(bool enabled)
+    {
+        _spectralFluxEnabled = enabled;
+        _analyzer.SetSpectralFluxEnabled(enabled);
+    }
+
+    /// <summary>
+    /// オンセット/トランジェント解析の有効/無効を設定します。
+    /// </summary>
+    public void SetTransientEnabled(bool enabled)
+    {
+        _transientEnabled = enabled;
+        _analyzer.SetTransientEnabled(enabled);
+    }
+
+    /// <summary>
+    /// ゼロ交差率解析の有効/無効を設定します。
+    /// </summary>
+    public void SetZeroCrossingRateEnabled(bool enabled)
+    {
+        _zeroCrossingRateEnabled = enabled;
+        _analyzer.SetZeroCrossingRateEnabled(enabled);
+    }
+
+    /// <summary>
+    /// ノイズフロア解析の有効/無効を設定します。
+    /// </summary>
+    public void SetNoiseFloorEnabled(bool enabled)
+    {
+        _noiseFloorEnabled = enabled;
+        _analyzer.SetNoiseFloorEnabled(enabled);
+    }
+
+    /// <summary>
+    /// 累積エネルギー/エンベロープ解析の有効/無効を設定します。
+    /// </summary>
+    public void SetEnergyEnvelopeEnabled(bool enabled)
+    {
+        _energyEnvelopeEnabled = enabled;
+        _analyzer.SetEnergyEnvelopeEnabled(enabled);
+    }
+
+    /// <summary>
+    /// BPM/拍位置解析の有効/無効を設定します。
+    /// </summary>
+    public void SetBeatTrackingEnabled(bool enabled)
+    {
+        _beatTrackingEnabled = enabled;
+        _analyzer.SetBeatTrackingEnabled(enabled);
     }
 
     /// <summary>
@@ -192,7 +278,8 @@ internal sealed class CaptureService : IAsyncDisposable
                 cancellationToken: context.RequestAborted
             );
 
-            await Task.Delay(16, context.RequestAborted);
+            var delay = GetSendDelay(_sendFps);
+            await Task.Delay(delay, context.RequestAborted);
         }
     }
 
@@ -203,12 +290,98 @@ internal sealed class CaptureService : IAsyncDisposable
     {
         var render = new { mode = ToRenderModeValue(renderMode) };
         return frame is null
-            ? new { low = 0f, mid = 0f, high = 0f, spectrum = Array.Empty<float>(), sampleRate = 0, ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), render }
-            : new { low = frame.Low, mid = frame.Mid, high = frame.High, spectrum = frame.Spectrum, sampleRate = frame.SampleRate, ts = frame.CapturedAtUnixMs, render };
+            ? new
+            {
+                low = 0f,
+                mid = 0f,
+                high = 0f,
+                volume = 0f,
+                peakRmsDiff = 0f,
+                crestFactor = 0f,
+                shortTermDynamicRange = 0f,
+                spectralCentroid = 0f,
+                spectralBandwidth = 0f,
+                spectralRolloff = 0f,
+                spectralFlatness = 0f,
+                spectralFlux = 0f,
+                transientStrength = 0f,
+                zeroCrossingRate = 0f,
+                noiseFloor = 0f,
+                energyEnvelope = 0f,
+                lowRatio = 0f,
+                midRatio = 0f,
+                highRatio = 0f,
+                multiBandEnergies = Array.Empty<float>(),
+                bpm = 0f,
+                beatPhase = 0f,
+                spectrum = Array.Empty<float>(),
+                sampleRate = 0,
+                ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                render
+            }
+            : new
+            {
+                low = frame.Low,
+                mid = frame.Mid,
+                high = frame.High,
+                volume = frame.Volume,
+                peakRmsDiff = frame.PeakRmsDiff,
+                crestFactor = frame.CrestFactor,
+                shortTermDynamicRange = frame.ShortTermDynamicRange,
+                spectralCentroid = frame.SpectralCentroid,
+                spectralBandwidth = frame.SpectralBandwidth,
+                spectralRolloff = frame.SpectralRolloff,
+                spectralFlatness = frame.SpectralFlatness,
+                spectralFlux = frame.SpectralFlux,
+                transientStrength = frame.TransientStrength,
+                zeroCrossingRate = frame.ZeroCrossingRate,
+                noiseFloor = frame.NoiseFloor,
+                energyEnvelope = frame.EnergyEnvelope,
+                lowRatio = frame.LowRatio,
+                midRatio = frame.MidRatio,
+                highRatio = frame.HighRatio,
+                multiBandEnergies = frame.MultiBandEnergies,
+                bpm = frame.Bpm,
+                beatPhase = frame.BeatPhase,
+                spectrum = frame.Spectrum,
+                sampleRate = frame.SampleRate,
+                ts = frame.CapturedAtUnixMs,
+                render
+            };
     }
 
     private static string ToRenderModeValue(RenderMode mode)
     {
         return mode == RenderMode.Manual ? "manual" : "auto";
+    }
+
+    public static int NormalizeSendFps(int fps)
+    {
+        var options = SendFpsOptions;
+        if (options.Length == 0)
+        {
+            return DefaultSendFps;
+        }
+
+        var closest = options[0];
+        var minDelta = Math.Abs(fps - closest);
+        for (var i = 1; i < options.Length; i += 1)
+        {
+            var candidate = options[i];
+            var delta = Math.Abs(fps - candidate);
+            if (delta < minDelta)
+            {
+                minDelta = delta;
+                closest = candidate;
+            }
+        }
+
+        return closest;
+    }
+
+    private static TimeSpan GetSendDelay(int fps)
+    {
+        var normalized = NormalizeSendFps(fps);
+        return TimeSpan.FromMilliseconds(1000d / normalized);
     }
 }

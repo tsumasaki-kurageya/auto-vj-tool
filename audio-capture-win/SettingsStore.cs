@@ -10,6 +10,14 @@ namespace AudioCaptureWs;
 internal sealed class AppSettings
 {
     public int Port { get; set; }
+    public int SendFps { get; set; } = CaptureService.DefaultSendFps;
+    public bool SpectralFlatnessEnabled { get; set; }
+    public bool SpectralFluxEnabled { get; set; }
+    public bool TransientEnabled { get; set; }
+    public bool BeatTrackingEnabled { get; set; }
+    public bool ZeroCrossingRateEnabled { get; set; }
+    public bool NoiseFloorEnabled { get; set; }
+    public bool EnergyEnvelopeEnabled { get; set; }
     public RenderSettings Render { get; set; } = new();
 }
 
@@ -45,8 +53,13 @@ internal static class SettingsStore
             settings.Render ??= new RenderSettings();
             return settings;
         }
-        catch
+        catch (Exception ex)
         {
+            System.Windows.Forms.MessageBox.Show(
+                $"設定の読み込みに失敗しました。\n{ex.Message}",
+                "設定エラー",
+                System.Windows.Forms.MessageBoxButtons.OK,
+                System.Windows.Forms.MessageBoxIcon.Error);
             return new AppSettings();
         }
     }
@@ -65,10 +78,14 @@ internal static class SettingsStore
             var json = JsonSerializer.Serialize(settings, JsonOptions);
             File.WriteAllText(path, json);
         }
-        catch
+        catch (Exception ex)
         {
             // 設定保存に失敗してもアプリは継続できるようにする。
-            // Todo: エラーメッセージを表示する
+            System.Windows.Forms.MessageBox.Show(
+                $"設定の保存に失敗しました。\n{ex.Message}",
+                "設定エラー",
+                System.Windows.Forms.MessageBoxButtons.OK,
+                System.Windows.Forms.MessageBoxIcon.Error);
         }
     }
 

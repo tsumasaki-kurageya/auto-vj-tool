@@ -1,30 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
 
 const sparkCount = 520;
 const starCount = 700;
 const socketTimeoutMs = 250;
-const defaultSocketUrl = 'ws://localhost:8787';
+const defaultSocketUrl = "ws://localhost:8787";
 
+/** 0〜1に収まるように数値をクランプする */
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
+/**
+ * バンド値を0〜1の範囲に正規化する（255スケールにも対応）
+ */
 const normalizeBandValue = (value: number) => {
   if (Number.isNaN(value)) return null;
   const normalized = value > 1 ? value / 255 : value;
   return clamp01(normalized);
 };
 
+/** 配列の指定範囲の平均値を計算する */
 const averageArrayRange = (data: number[], start: number, end: number) => {
   let total = 0;
   const safeEnd = Math.min(data.length, end);
   for (let i = start; i < safeEnd; i += 1) {
     const entry = data[i];
-    if (typeof entry === 'number') total += entry;
+    if (typeof entry === "number") total += entry;
   }
   return total / Math.max(1, safeEnd - start);
 };
 
-
+/** VJ用のThree.jsシーンを描画するメインコンポーネント */
 const Stage = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const bandAveragesRef = useRef({ low: 0, mid: 0, high: 0 });
@@ -37,11 +42,16 @@ const Stage = () => {
   const debugHighRef = useRef<HTMLDivElement>(null);
 
   const socketRef = useRef<WebSocket | null>(null);
-  const socketBandsRef = useRef<{ low: number; mid: number; high: number } | null>(null);
+  const socketBandsRef = useRef<{
+    low: number;
+    mid: number;
+    high: number;
+  } | null>(null);
   const socketUpdatedAtRef = useRef(0);
 
+  /** WebSocketペイロードをlow/mid/highに正規化して取り出す */
   const parseSocketPayload = (payload: unknown) => {
-    if (!payload || typeof payload !== 'object') return null;
+    if (!payload || typeof payload !== "object") return null;
     const data = payload as Record<string, unknown>;
     let low: number | null = null;
     let mid: number | null = null;
@@ -50,9 +60,9 @@ const Stage = () => {
     if (Array.isArray(data.bands) && data.bands.length >= 3) {
       [low, mid, high] = data.bands as number[];
     } else if (
-      typeof data.low === 'number' &&
-      typeof data.mid === 'number' &&
-      typeof data.high === 'number'
+      typeof data.low === "number" &&
+      typeof data.mid === "number" &&
+      typeof data.high === "number"
     ) {
       low = data.low;
       mid = data.mid;
@@ -72,19 +82,25 @@ const Stage = () => {
     const normalized = {
       low: normalizeBandValue(low),
       mid: normalizeBandValue(mid),
-      high: normalizeBandValue(high)
+      high: normalizeBandValue(high),
     };
 
-    if (normalized.low === null || normalized.mid === null || normalized.high === null) {
+    if (
+      normalized.low === null ||
+      normalized.mid === null ||
+      normalized.high === null
+    ) {
       return null;
     }
 
     return normalized as { low: number; mid: number; high: number };
   };
 
+  /** WebSocket接続を確立し、受信データをバンド値として保存する */
   const connectSocket = (url: string) => {
     if (!url) return;
-    if (socketRef.current && socketRef.current.readyState !== WebSocket.CLOSED) return;
+    if (socketRef.current && socketRef.current.readyState !== WebSocket.CLOSED)
+      return;
 
     try {
       socketRef.current = new WebSocket(url);
@@ -96,19 +112,22 @@ const Stage = () => {
     const activeSocket = socketRef.current;
     if (!activeSocket) return;
 
-    activeSocket.addEventListener('close', () => {
+    /** close時は参照をクリアする */
+    activeSocket.addEventListener("close", () => {
       if (socketRef.current !== activeSocket) return;
       socketRef.current = null;
       socketBandsRef.current = null;
     });
 
-    activeSocket.addEventListener('error', () => {
+    /** error時は必要に応じて参照を確認するだけに留める */
+    activeSocket.addEventListener("error", () => {
       if (socketRef.current !== activeSocket) return;
     });
 
-    activeSocket.addEventListener('message', (event) => {
+    /** message時にJSONをパースしてバンド値を更新する */
+    activeSocket.addEventListener("message", (event) => {
       if (socketRef.current !== activeSocket) return;
-      if (typeof event.data !== 'string') return;
+      if (typeof event.data !== "string") return;
       let payload: unknown = null;
       try {
         payload = JSON.parse(event.data);
@@ -124,6 +143,7 @@ const Stage = () => {
     });
   };
 
+  /** WebSocket接続を安全に切断する */
   const disconnectSocket = () => {
     const activeSocket = socketRef.current;
     if (!activeSocket) return;
@@ -136,20 +156,24 @@ const Stage = () => {
     }
   };
 
+  // デバッグ表示の状態をrefへ同期する
   useEffect(() => {
     debugVisibleRef.current = debugVisible;
   }, [debugVisible]);
 
+  // Gキーでデバッグ表示を切り替える
   useEffect(() => {
+    /** キー入力でデバッグ表示をトグルする */
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'g') return;
+      if (event.key.toLowerCase() !== "g") return;
       setDebugVisible((prev) => !prev);
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  // Three.jsのシーンとアニメーションループを初期化する
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -161,7 +185,12 @@ const Stage = () => {
 
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(
+      55,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
     camera.position.set(0, 0, 6);
     const cameraBase = camera.position.clone();
 
@@ -174,14 +203,16 @@ const Stage = () => {
 
     const coreGeometry = new THREE.IcosahedronGeometry(1.35, 3);
     const coreMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#5df0ff'),
-      emissive: new THREE.Color('#2b2f55'),
+      color: new THREE.Color("#5df0ff"),
+      emissive: new THREE.Color("#2b2f55"),
       roughness: 0.22,
-      metalness: 0.6
+      metalness: 0.6,
     });
     const core = new THREE.Mesh(coreGeometry, coreMaterial);
     scene.add(core);
-    const coreBasePositions = new Float32Array(coreGeometry.attributes.position.array);
+    const coreBasePositions = new Float32Array(
+      coreGeometry.attributes.position.array
+    );
 
     const starGeometry = new THREE.BufferGeometry();
     const starPositions = new Float32Array(starCount * 3);
@@ -193,13 +224,16 @@ const Stage = () => {
       starPositions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
       starPositions[i * 3 + 2] = radius * Math.cos(phi);
     }
-    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    starGeometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(starPositions, 3)
+    );
     const starMaterial = new THREE.PointsMaterial({
-      color: new THREE.Color('#f04d7a'),
+      color: new THREE.Color("#f04d7a"),
       size: 0.065,
       transparent: true,
       opacity: 0.75,
-      blending: THREE.AdditiveBlending
+      blending: THREE.AdditiveBlending,
     });
     const stars = new THREE.Points(starGeometry, starMaterial);
     scene.add(stars);
@@ -208,20 +242,24 @@ const Stage = () => {
     const sparkPositions = new Float32Array(sparkCount * 3);
     const sparkVelocities = new Float32Array(sparkCount * 3);
     const sparkLives = new Float32Array(sparkCount);
-    sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+    sparkGeometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(sparkPositions, 3)
+    );
     const sparkMaterial = new THREE.PointsMaterial({
-      color: new THREE.Color('#7cfffb'),
+      color: new THREE.Color("#7cfffb"),
       size: 0.13,
       transparent: true,
       opacity: 0.85,
       blending: THREE.AdditiveBlending,
-      depthWrite: false
+      depthWrite: false,
     });
     const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
     scene.add(sparks);
 
     const sparkActiveCount = Math.floor(sparkCount * 0.7);
 
+    // スパークの初期位置・速度・寿命をリセットする
     const resetSpark = (index: number, intensity: number) => {
       if (index >= sparkActiveCount) {
         const stride = index * 3;
@@ -253,6 +291,7 @@ const Stage = () => {
 
     const clock = new THREE.Clock();
 
+    /** フレームごとの更新と描画を行うループ */
     const animate = () => {
       const delta = clock.getDelta();
       const elapsed = clock.elapsedTime;
@@ -264,7 +303,7 @@ const Stage = () => {
         const normalized = {
           low: clamp01(socketBands.low),
           mid: clamp01(socketBands.mid),
-          high: clamp01(socketBands.high)
+          high: clamp01(socketBands.high),
         };
         bandAveragesRef.current = normalized;
         hasBands = true;
@@ -273,7 +312,8 @@ const Stage = () => {
       const bandAverages = bandAveragesRef.current;
 
       if (hasBands) {
-        const energy = (bandAverages.low + bandAverages.mid + bandAverages.high) / 3;
+        const energy =
+          (bandAverages.low + bandAverages.mid + bandAverages.high) / 3;
         pulseRef.current += (energy - pulseRef.current) * 0.08;
 
         const baseHue = (0.55 + bandAverages.high * 0.25 + elapsed * 0.02) % 1;
@@ -301,14 +341,18 @@ const Stage = () => {
         const lowBar = debugLowRef.current;
         const midBar = debugMidRef.current;
         const highBar = debugHighRef.current;
-        if (lowBar) lowBar.style.width = `${Math.min(100, bandAverages.low * 100)}%`;
-        if (midBar) midBar.style.width = `${Math.min(100, bandAverages.mid * 100)}%`;
-        if (highBar) highBar.style.width = `${Math.min(100, bandAverages.high * 100)}%`;
+        if (lowBar)
+          lowBar.style.width = `${Math.min(100, bandAverages.low * 100)}%`;
+        if (midBar)
+          midBar.style.width = `${Math.min(100, bandAverages.mid * 100)}%`;
+        if (highBar)
+          highBar.style.width = `${Math.min(100, bandAverages.high * 100)}%`;
       }
 
       const lowDrive = hasBands ? bandAverages.low : 0.08;
       const highDrive = hasBands ? bandAverages.high : 0.1;
-      const corePositions = coreGeometry.attributes.position.array as Float32Array;
+      const corePositions = coreGeometry.attributes.position
+        .array as Float32Array;
 
       for (let i = 0; i < corePositions.length; i += 3) {
         const baseX = coreBasePositions[i];
@@ -349,17 +393,18 @@ const Stage = () => {
       requestAnimationFrame(animate);
     };
 
+    /** リサイズ時にカメラとレンダラを更新する */
     const handleResize = () => {
       renderer.setSize(window.innerWidth, window.innerHeight);
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
     };
 
-    window.addEventListener('resize', handleResize);
+    window.addEventListener("resize", handleResize);
     animate();
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener("resize", handleResize);
       renderer.dispose();
       starGeometry.dispose();
       sparkGeometry.dispose();
@@ -371,6 +416,7 @@ const Stage = () => {
     };
   }, []);
 
+  // 既定のWebSocketに接続し、アンマウント時に切断する
   useEffect(() => {
     connectSocket(defaultSocketUrl);
     return () => disconnectSocket();
@@ -378,7 +424,7 @@ const Stage = () => {
 
   return (
     <div id="stage" ref={containerRef}>
-      <div className={`debug ${debugVisible ? 'is-visible' : ''}`}>
+      <div className={`debug ${debugVisible ? "is-visible" : ""}`}>
         <div className="debug-title">Debug</div>
         <div className="debug-row">
           <span>Socket</span>
